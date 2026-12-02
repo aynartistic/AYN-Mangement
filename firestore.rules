@@ -1,0 +1,651 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Phase 3: Global Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'ayaanzakir12345@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'ayaanzakir12345@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCurrency(code) {
+      return code is string && code.size() == 3 && code.matches('^[A-Z]{3}$');
+    }
+
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidOptionalDateStr(d) {
+      return d is string && (d.size() == 0 || (d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$')));
+    }
+
+    function employeeExistsAfter(empId) {
+      return existsAfter(/databases/$(database)/documents/employees/$(empId));
+    }
+
+    function projectExistsAfter(projId) {
+      return existsAfter(/databases/$(database)/documents/projects/$(projId));
+    }
+
+    // --- Validation Blueprints (Phase 4) ---
+
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role == 'admin'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminTotp(data) {
+      return data.keys().hasAll(['uid', 'secret', 'enabled', 'recoveryCodeHashes', 'enrolledAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'secret', 'enabled', 'recoveryCodeHashes', 'enrolledAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.secret is string && data.secret.size() >= 16 && data.secret.size() <= 128 && data.secret.matches('^[A-Z2-7]+$')
+        && data.enabled is bool
+        && data.recoveryCodeHashes is list
+        && data.recoveryCodeHashes.size() <= 10
+        && (data.recoveryCodeHashes.size() == 0 || (data.recoveryCodeHashes[0] is string && data.recoveryCodeHashes[0].size() == 64))
+        && data.enrolledAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmployee(data) {
+      return data.keys().hasAll(['name', 'email', 'commissionPercentage', 'joiningDate', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'email', 'commissionPercentage', 'joiningDate', 'status', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.email is string && data.email.size() <= 254
+        && data.commissionPercentage is number && data.commissionPercentage >= 0 && data.commissionPercentage <= 100
+        && isValidDateStr(data.joiningDate)
+        && data.status in ['Active', 'Inactive']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommissionHistory(data) {
+      return data.keys().hasAll(['employeeId', 'previousPercentage', 'newPercentage', 'note', 'changedAt'])
+        && data.keys().hasOnly(['employeeId', 'previousPercentage', 'newPercentage', 'note', 'changedAt'])
+        && isValidId(data.employeeId)
+        && data.previousPercentage is number && data.previousPercentage >= 0 && data.previousPercentage <= 100
+        && data.newPercentage is number && data.newPercentage >= 0 && data.newPercentage <= 100
+        && data.note is string && data.note.size() <= 500
+        && data.changedAt is timestamp;
+    }
+
+    function isValidLead(data) {
+      return data.keys().hasAll([
+          'clientName', 'clientEmail', 'clientContact', 'serviceRequired', 'leadSource',
+          'assignedEmployeeId', 'assignedEmployeeName', 'estimatedValue', 'currency',
+          'leadDate', 'status', 'convertedProjectId', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'clientName', 'clientEmail', 'clientContact', 'serviceRequired', 'leadSource',
+          'assignedEmployeeId', 'assignedEmployeeName', 'estimatedValue', 'currency',
+          'leadDate', 'status', 'convertedProjectId', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 150
+        && data.clientEmail is string && data.clientEmail.size() <= 254
+        && data.clientContact is string && data.clientContact.size() <= 50
+        && data.serviceRequired is string && data.serviceRequired.size() >= 1 && data.serviceRequired.size() <= 150
+        && data.leadSource is string && data.leadSource.size() <= 100
+        && isValidId(data.assignedEmployeeId)
+        && data.assignedEmployeeName is string && data.assignedEmployeeName.size() >= 1 && data.assignedEmployeeName.size() <= 120
+        && data.estimatedValue is number && data.estimatedValue >= 0
+        && isValidCurrency(data.currency)
+        && isValidDateStr(data.leadDate)
+        && data.status in ['New', 'Contacted', 'Interested', 'Follow-up', 'Converted', 'Lost']
+        && data.convertedProjectId is string && data.convertedProjectId.size() <= 128
+        && data.notes is string && data.notes.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'clientName', 'clientEmail', 'clientContact', 'projectName', 'serviceType',
+          'assignedEmployeeId', 'assignedEmployeeName', 'leadId', 'totalValue',
+          'currency', 'exchangeRateToBase', 'baseCurrency', 'totalValueInBase',
+          'saleDate', 'startDate', 'expectedCompletionDate', 'status',
+          'commissionPercentageSnapshot', 'commissionMethodSnapshot', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'clientName', 'clientEmail', 'clientContact', 'projectName', 'serviceType',
+          'assignedEmployeeId', 'assignedEmployeeName', 'leadId', 'totalValue',
+          'currency', 'exchangeRateToBase', 'baseCurrency', 'totalValueInBase',
+          'saleDate', 'startDate', 'expectedCompletionDate', 'status',
+          'commissionPercentageSnapshot', 'commissionMethodSnapshot', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 150
+        && data.clientEmail is string && data.clientEmail.size() <= 254
+        && data.clientContact is string && data.clientContact.size() <= 50
+        && data.projectName is string && data.projectName.size() >= 1 && data.projectName.size() <= 180
+        && data.serviceType is string && data.serviceType.size() >= 1 && data.serviceType.size() <= 150
+        && isValidId(data.assignedEmployeeId)
+        && data.assignedEmployeeName is string && data.assignedEmployeeName.size() >= 1 && data.assignedEmployeeName.size() <= 120
+        && data.leadId is string && data.leadId.size() <= 128
+        && data.totalValue is number && data.totalValue >= 0
+        && isValidCurrency(data.currency)
+        && data.exchangeRateToBase is number && data.exchangeRateToBase > 0
+        && isValidCurrency(data.baseCurrency)
+        && data.totalValueInBase is number && data.totalValueInBase >= 0
+        && isValidDateStr(data.saleDate)
+        && isValidOptionalDateStr(data.startDate)
+        && isValidOptionalDateStr(data.expectedCompletionDate)
+        && data.status in ['Pending', 'In Progress', 'Completed', 'Cancelled']
+        && data.commissionPercentageSnapshot is number && data.commissionPercentageSnapshot >= 0 && data.commissionPercentageSnapshot <= 100
+        && data.commissionMethodSnapshot in ['project_value', 'payment_received']
+        && data.notes is string && data.notes.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll([
+          'projectId', 'projectName', 'employeeId', 'clientName', 'amount', 'currency',
+          'exchangeRateToBase', 'baseCurrency', 'amountInBase', 'paymentDate',
+          'paymentMethod', 'paymentType', 'transactionReference', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'projectId', 'projectName', 'employeeId', 'clientName', 'amount', 'currency',
+          'exchangeRateToBase', 'baseCurrency', 'amountInBase', 'paymentDate',
+          'paymentMethod', 'paymentType', 'transactionReference', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.projectId)
+        && data.projectName is string && data.projectName.size() >= 1 && data.projectName.size() <= 180
+        && isValidId(data.employeeId)
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 150
+        && data.amount is number && data.amount > 0
+        && isValidCurrency(data.currency)
+        && data.exchangeRateToBase is number && data.exchangeRateToBase > 0
+        && isValidCurrency(data.baseCurrency)
+        && data.amountInBase is number && data.amountInBase > 0
+        && isValidDateStr(data.paymentDate)
+        && data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 60
+        && data.paymentType in ['Advance Payment', 'Installment', 'Final Payment', 'Refund']
+        && data.transactionReference is string && data.transactionReference.size() <= 120
+        && data.notes is string && data.notes.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommission(data) {
+      return data.keys().hasAll([
+          'sourceType', 'sourceId', 'projectId', 'projectName', 'employeeId', 'employeeName',
+          'commissionPercentage', 'basisAmount', 'amount', 'currency', 'exchangeRateToBase',
+          'baseCurrency', 'amountInBase', 'earnedDate', 'isVoided', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sourceType', 'sourceId', 'projectId', 'projectName', 'employeeId', 'employeeName',
+          'commissionPercentage', 'basisAmount', 'amount', 'currency', 'exchangeRateToBase',
+          'baseCurrency', 'amountInBase', 'earnedDate', 'isVoided', 'createdAt', 'updatedAt'
+        ])
+        && data.sourceType in ['project', 'payment', 'refund']
+        && isValidId(data.sourceId)
+        && isValidId(data.projectId)
+        && data.projectName is string && data.projectName.size() >= 1 && data.projectName.size() <= 180
+        && isValidId(data.employeeId)
+        && data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 120
+        && data.commissionPercentage is number && data.commissionPercentage >= 0 && data.commissionPercentage <= 100
+        && data.basisAmount is number
+        && data.amount is number
+        && isValidCurrency(data.currency)
+        && data.exchangeRateToBase is number && data.exchangeRateToBase > 0
+        && isValidCurrency(data.baseCurrency)
+        && data.amountInBase is number
+        && isValidDateStr(data.earnedDate)
+        && data.isVoided is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommissionPayout(data) {
+      return data.keys().hasAll([
+          'employeeId', 'employeeName', 'amount', 'currency', 'exchangeRateToBase',
+          'baseCurrency', 'amountInBase', 'payoutDate', 'paymentMethod', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'employeeId', 'employeeName', 'amount', 'currency', 'exchangeRateToBase',
+          'baseCurrency', 'amountInBase', 'payoutDate', 'paymentMethod', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.employeeId)
+        && data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 120
+        && data.amount is number && data.amount > 0
+        && isValidCurrency(data.currency)
+        && data.exchangeRateToBase is number && data.exchangeRateToBase > 0
+        && isValidCurrency(data.baseCurrency)
+        && data.amountInBase is number && data.amountInBase > 0
+        && isValidDateStr(data.payoutDate)
+        && data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 60
+        && data.notes is string && data.notes.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll([
+          'title', 'category', 'amount', 'currency', 'exchangeRateToBase',
+          'baseCurrency', 'amountInBase', 'expenseDate', 'paymentMethod', 'description', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'category', 'amount', 'currency', 'exchangeRateToBase',
+          'baseCurrency', 'amountInBase', 'expenseDate', 'paymentMethod', 'description', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.amount is number && data.amount > 0
+        && isValidCurrency(data.currency)
+        && data.exchangeRateToBase is number && data.exchangeRateToBase > 0
+        && isValidCurrency(data.baseCurrency)
+        && data.amountInBase is number && data.amountInBase > 0
+        && isValidDateStr(data.expenseDate)
+        && data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 60
+        && data.description is string && data.description.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmployeeStatement(data) {
+      return data.keys().hasAll([
+          'employeeId', 'employeeName', 'month', 'year', 'openingCommissionBalance',
+          'commissionEarnedInMonth', 'commissionPaidInMonth', 'closingCommissionBalance',
+          'totalSalesValueInMonth', 'totalPaymentsReceivedInMonth', 'leadsAssignedInMonth',
+          'leadsConvertedInMonth', 'baseCurrency', 'fileName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'employeeId', 'employeeName', 'month', 'year', 'openingCommissionBalance',
+          'commissionEarnedInMonth', 'commissionPaidInMonth', 'closingCommissionBalance',
+          'totalSalesValueInMonth', 'totalPaymentsReceivedInMonth', 'leadsAssignedInMonth',
+          'leadsConvertedInMonth', 'baseCurrency', 'fileName', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.employeeId)
+        && data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 120
+        && data.month is int && data.month >= 1 && data.month <= 12
+        && data.year is int && data.year >= 2000 && data.year <= 2100
+        && data.openingCommissionBalance is number
+        && data.commissionEarnedInMonth is number
+        && data.commissionPaidInMonth is number
+        && data.closingCommissionBalance is number
+        && data.totalSalesValueInMonth is number
+        && data.totalPaymentsReceivedInMonth is number
+        && data.leadsAssignedInMonth is int && data.leadsAssignedInMonth >= 0
+        && data.leadsConvertedInMonth is int && data.leadsConvertedInMonth >= 0
+        && isValidCurrency(data.baseCurrency)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSetting(data) {
+      return data.keys().hasAll([
+          'companyName', 'companyLogoUrl', 'businessEmail', 'defaultCurrency',
+          'timeZone', 'dateFormat', 'commissionCalculationMethod', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'companyName', 'companyLogoUrl', 'businessEmail', 'defaultCurrency',
+          'timeZone', 'dateFormat', 'commissionCalculationMethod', 'updatedAt'
+        ])
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120
+        && data.companyLogoUrl is string && data.companyLogoUrl.size() <= 100000
+        && data.businessEmail is string && data.businessEmail.size() <= 254
+        && isValidCurrency(data.defaultCurrency)
+        && data.timeZone is string && data.timeZone.size() >= 1 && data.timeZone.size() <= 80
+        && data.dateFormat in ['YYYY-MM-DD', 'DD/MM/YYYY', 'MM/DD/YYYY', 'DD MMM YYYY']
+        && data.commissionCalculationMethod in ['project_value', 'payment_received']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExchangeRate(data) {
+      return data.keys().hasAll([
+          'fromCurrency', 'toCurrency', 'rate', 'effectiveDate', 'note', 'isActive', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'fromCurrency', 'toCurrency', 'rate', 'effectiveDate', 'note', 'isActive', 'createdAt', 'updatedAt'
+        ])
+        && isValidCurrency(data.fromCurrency)
+        && isValidCurrency(data.toCurrency)
+        && data.rate is number && data.rate > 0
+        && isValidDateStr(data.effectiveDate)
+        && data.note is string && data.note.size() <= 300
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isAdmin() || (isVerifiedUser() && request.auth.uid == adminId));
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId)
+        && isVerifiedUser()
+        && isValidAdmin(incoming())
+        && incoming().uid == adminId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isBootstrappedAdmin() && request.auth.uid == adminId || isAdmin());
+      allow update: if isValidId(adminId)
+        && isAdmin()
+        && isValidAdmin(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt']);
+      allow delete: if isValidId(adminId) && isAdmin() && adminId != request.auth.uid;
+
+      match /security/{docId} {
+        allow get: if isValidId(adminId) && isValidId(docId)
+          && docId == 'totp'
+          && isAdmin()
+          && request.auth.uid == adminId
+          && exists(/databases/$(database)/documents/admins/$(adminId));
+        allow list: if false;
+        allow create: if isValidId(adminId) && isValidId(docId)
+          && docId == 'totp'
+          && isAdmin()
+          && request.auth.uid == adminId
+          && isValidAdminTotp(incoming())
+          && incoming().uid == adminId
+          && incoming().enrolledAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/admins/$(adminId));
+        allow update: if isValidId(adminId) && isValidId(docId)
+          && docId == 'totp'
+          && isAdmin()
+          && request.auth.uid == adminId
+          && isValidAdminTotp(incoming())
+          && incoming().uid == existing().uid
+          && incoming().enrolledAt == existing().enrolledAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'secret', 'enabled', 'recoveryCodeHashes', 'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+    }
+
+    match /employees/{employeeId} {
+      allow get: if isValidId(employeeId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(employeeId)
+        && isAdmin()
+        && isValidEmployee(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(employeeId)
+        && isAdmin()
+        && isValidEmployee(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'email', 'commissionPercentage', 'joiningDate', 'status', 'updatedAt'
+        ]);
+      allow delete: if isValidId(employeeId) && isAdmin();
+
+      match /commissionHistory/{historyId} {
+        allow get: if isValidId(employeeId) && isValidId(historyId) && isAdmin()
+          && exists(/databases/$(database)/documents/employees/$(employeeId));
+        allow list: if isValidId(employeeId) && isAdmin();
+        allow create: if isValidId(employeeId) && isValidId(historyId)
+          && isAdmin()
+          && isValidCommissionHistory(incoming())
+          && incoming().employeeId == employeeId
+          && incoming().changedAt == request.time
+          && employeeExistsAfter(employeeId);
+        allow update, delete: if false;
+      }
+    }
+
+    match /leads/{leadId} {
+      allow get: if isValidId(leadId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(leadId)
+        && isAdmin()
+        && isValidLead(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && employeeExistsAfter(incoming().assignedEmployeeId);
+      allow update: if isValidId(leadId)
+        && isAdmin()
+        && isValidLead(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && employeeExistsAfter(incoming().assignedEmployeeId)
+        && (
+          (existing().status != 'Converted' && incoming().diff(existing()).affectedKeys().hasOnly([
+            'clientName', 'clientEmail', 'clientContact', 'serviceRequired', 'leadSource',
+            'assignedEmployeeId', 'assignedEmployeeName', 'estimatedValue', 'currency',
+            'leadDate', 'status', 'convertedProjectId', 'notes', 'updatedAt'
+          ])) ||
+          (existing().status == 'Converted' && incoming().convertedProjectId == existing().convertedProjectId && incoming().diff(existing()).affectedKeys().hasOnly([
+            'clientName', 'clientEmail', 'clientContact', 'serviceRequired', 'leadSource',
+            'assignedEmployeeId', 'assignedEmployeeName', 'estimatedValue', 'currency',
+            'leadDate', 'notes', 'updatedAt'
+          ]))
+        );
+      allow delete: if isValidId(leadId) && isAdmin();
+    }
+
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(projectId)
+        && isAdmin()
+        && isValidProject(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && employeeExistsAfter(incoming().assignedEmployeeId);
+      allow update: if isValidId(projectId)
+        && isAdmin()
+        && isValidProject(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && employeeExistsAfter(incoming().assignedEmployeeId)
+        && (
+          (existing().status != 'Cancelled' && incoming().diff(existing()).affectedKeys().hasOnly([
+            'clientName', 'clientEmail', 'clientContact', 'projectName', 'serviceType',
+            'assignedEmployeeId', 'assignedEmployeeName', 'totalValue', 'currency',
+            'exchangeRateToBase', 'baseCurrency', 'totalValueInBase', 'saleDate',
+            'startDate', 'expectedCompletionDate', 'status', 'commissionPercentageSnapshot',
+            'commissionMethodSnapshot', 'notes', 'updatedAt'
+          ])) ||
+          (existing().status == 'Cancelled' && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'notes', 'updatedAt'
+          ]))
+        );
+      allow delete: if isValidId(projectId) && isAdmin();
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(paymentId)
+        && isAdmin()
+        && isValidPayment(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && projectExistsAfter(incoming().projectId)
+        && employeeExistsAfter(incoming().employeeId);
+      allow update: if isValidId(paymentId)
+        && isAdmin()
+        && isValidPayment(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && projectExistsAfter(incoming().projectId)
+        && employeeExistsAfter(incoming().employeeId)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'projectId', 'projectName', 'employeeId', 'clientName', 'amount', 'currency',
+          'exchangeRateToBase', 'baseCurrency', 'amountInBase', 'paymentDate',
+          'paymentMethod', 'paymentType', 'transactionReference', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isValidId(paymentId) && isAdmin();
+    }
+
+    match /commissions/{commissionId} {
+      allow get: if isValidId(commissionId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(commissionId)
+        && isAdmin()
+        && isValidCommission(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && projectExistsAfter(incoming().projectId)
+        && employeeExistsAfter(incoming().employeeId);
+      allow update: if isValidId(commissionId)
+        && isAdmin()
+        && isValidCommission(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().sourceType == existing().sourceType
+        && incoming().sourceId == existing().sourceId
+        && incoming().projectId == existing().projectId
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'projectName', 'employeeId', 'employeeName', 'commissionPercentage',
+          'basisAmount', 'amount', 'currency', 'exchangeRateToBase', 'baseCurrency',
+          'amountInBase', 'earnedDate', 'isVoided', 'updatedAt'
+        ]);
+      allow delete: if isValidId(commissionId) && isAdmin();
+    }
+
+    match /commissionPayouts/{payoutId} {
+      allow get: if isValidId(payoutId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(payoutId)
+        && isAdmin()
+        && isValidCommissionPayout(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && employeeExistsAfter(incoming().employeeId);
+      allow update: if isValidId(payoutId)
+        && isAdmin()
+        && isValidCommissionPayout(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && employeeExistsAfter(incoming().employeeId)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'employeeId', 'employeeName', 'amount', 'currency', 'exchangeRateToBase',
+          'baseCurrency', 'amountInBase', 'payoutDate', 'paymentMethod', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isValidId(payoutId) && isAdmin();
+    }
+
+    match /expenses/{expenseId} {
+      allow get: if isValidId(expenseId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(expenseId)
+        && isAdmin()
+        && isValidExpense(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(expenseId)
+        && isAdmin()
+        && isValidExpense(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'amount', 'currency', 'exchangeRateToBase',
+          'baseCurrency', 'amountInBase', 'expenseDate', 'paymentMethod', 'description', 'updatedAt'
+        ]);
+      allow delete: if isValidId(expenseId) && isAdmin();
+    }
+
+    match /employeeStatements/{statementId} {
+      allow get: if isValidId(statementId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(statementId)
+        && isAdmin()
+        && isValidEmployeeStatement(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && employeeExistsAfter(incoming().employeeId);
+      allow update: if isValidId(statementId)
+        && isAdmin()
+        && isValidEmployeeStatement(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'employeeName', 'openingCommissionBalance', 'commissionEarnedInMonth',
+          'commissionPaidInMonth', 'closingCommissionBalance', 'totalSalesValueInMonth',
+          'totalPaymentsReceivedInMonth', 'leadsAssignedInMonth', 'leadsConvertedInMonth',
+          'baseCurrency', 'fileName', 'updatedAt'
+        ]);
+      allow delete: if isValidId(statementId) && isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(settingId)
+        && isAdmin()
+        && isValidSetting(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId)
+        && isAdmin()
+        && isValidSetting(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'companyName', 'companyLogoUrl', 'businessEmail', 'defaultCurrency',
+          'timeZone', 'dateFormat', 'commissionCalculationMethod', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /exchangeRates/{rateId} {
+      allow get: if isValidId(rateId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(rateId)
+        && isAdmin()
+        && isValidExchangeRate(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(rateId)
+        && isAdmin()
+        && isValidExchangeRate(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fromCurrency', 'toCurrency', 'rate', 'effectiveDate', 'note', 'isActive', 'updatedAt'
+        ]);
+      allow delete: if isValidId(rateId) && isAdmin();
+    }
+  }
+}

@@ -1,0 +1,909 @@
+{
+  "entities": {
+    "Admin": {
+      "title": "Admin",
+      "description": "Authorized administrator account record for AYN Studios.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "AdminSecurityTotp": {
+      "title": "AdminSecurityTotp",
+      "description": "Two-factor TOTP authenticator configuration and hashed backup recovery codes scoped to an individual admin.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "secret": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128,
+          "pattern": "^[A-Z2-7]+$"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "recoveryCodeHashes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "enrolledAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "secret", "enabled", "recoveryCodeHashes", "enrolledAt", "updatedAt"]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Sales and lead generation employee with commission percentage.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "commissionPercentage": {
+          "type": "number"
+        },
+        "joiningDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Active", "Inactive"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "email", "commissionPercentage", "joiningDate", "status", "createdAt", "updatedAt"]
+    },
+    "EmployeeCommissionHistory": {
+      "title": "EmployeeCommissionHistory",
+      "description": "Immutable log of commission percentage updates for an employee.",
+      "type": "object",
+      "properties": {
+        "employeeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "previousPercentage": {
+          "type": "number"
+        },
+        "newPercentage": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "changedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["employeeId", "previousPercentage", "newPercentage", "note", "changedAt"]
+    },
+    "Lead": {
+      "title": "Lead",
+      "description": "Client lead assigned to an employee.",
+      "type": "object",
+      "properties": {
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "clientEmail": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "clientContact": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "serviceRequired": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "leadSource": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "assignedEmployeeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assignedEmployeeName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "estimatedValue": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "leadDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["New", "Contacted", "Interested", "Follow-up", "Converted", "Lost"]
+        },
+        "convertedProjectId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "clientName",
+        "clientEmail",
+        "clientContact",
+        "serviceRequired",
+        "leadSource",
+        "assignedEmployeeId",
+        "assignedEmployeeName",
+        "estimatedValue",
+        "currency",
+        "leadDate",
+        "status",
+        "convertedProjectId",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Sold creative agency project with commission percentage and exchange rate snapshots.",
+      "type": "object",
+      "properties": {
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "clientEmail": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "clientContact": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "projectName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "serviceType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "assignedEmployeeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assignedEmployeeName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "leadId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "totalValue": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "exchangeRateToBase": {
+          "type": "number"
+        },
+        "baseCurrency": {
+          "type": "string",
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "totalValueInBase": {
+          "type": "number"
+        },
+        "saleDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "expectedCompletionDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "In Progress", "Completed", "Cancelled"]
+        },
+        "commissionPercentageSnapshot": {
+          "type": "number"
+        },
+        "commissionMethodSnapshot": {
+          "type": "string",
+          "enum": ["project_value", "payment_received"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "clientName",
+        "clientEmail",
+        "clientContact",
+        "projectName",
+        "serviceType",
+        "assignedEmployeeId",
+        "assignedEmployeeName",
+        "leadId",
+        "totalValue",
+        "currency",
+        "exchangeRateToBase",
+        "baseCurrency",
+        "totalValueInBase",
+        "saleDate",
+        "startDate",
+        "expectedCompletionDate",
+        "status",
+        "commissionPercentageSnapshot",
+        "commissionMethodSnapshot",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Client payment or refund recorded against a specific project.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectName": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "employeeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientName": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "amount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "exchangeRateToBase": {
+          "type": "number"
+        },
+        "baseCurrency": {
+          "type": "string",
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "amountInBase": {
+          "type": "number"
+        },
+        "paymentDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "paymentType": {
+          "type": "string",
+          "enum": ["Advance Payment", "Installment", "Final Payment", "Refund"]
+        },
+        "transactionReference": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "projectId",
+        "projectName",
+        "employeeId",
+        "clientName",
+        "amount",
+        "currency",
+        "exchangeRateToBase",
+        "baseCurrency",
+        "amountInBase",
+        "paymentDate",
+        "paymentMethod",
+        "paymentType",
+        "transactionReference",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Commission": {
+      "title": "Commission",
+      "description": "Calculated employee commission record linked deterministically to a project or payment.",
+      "type": "object",
+      "properties": {
+        "sourceType": {
+          "type": "string",
+          "enum": ["project", "payment", "refund"]
+        },
+        "sourceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectName": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "employeeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "commissionPercentage": {
+          "type": "number"
+        },
+        "basisAmount": {
+          "type": "number"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "exchangeRateToBase": {
+          "type": "number"
+        },
+        "baseCurrency": {
+          "type": "string",
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "amountInBase": {
+          "type": "number"
+        },
+        "earnedDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "isVoided": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sourceType",
+        "sourceId",
+        "projectId",
+        "projectName",
+        "employeeId",
+        "employeeName",
+        "commissionPercentage",
+        "basisAmount",
+        "amount",
+        "currency",
+        "exchangeRateToBase",
+        "baseCurrency",
+        "amountInBase",
+        "earnedDate",
+        "isVoided",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommissionPayout": {
+      "title": "CommissionPayout",
+      "description": "Commission payout made to an employee.",
+      "type": "object",
+      "properties": {
+        "employeeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "amount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "exchangeRateToBase": {
+          "type": "number"
+        },
+        "baseCurrency": {
+          "type": "string",
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "amountInBase": {
+          "type": "number"
+        },
+        "payoutDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "employeeId",
+        "employeeName",
+        "amount",
+        "currency",
+        "exchangeRateToBase",
+        "baseCurrency",
+        "amountInBase",
+        "payoutDate",
+        "paymentMethod",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Business operating expense record.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "amount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "exchangeRateToBase": {
+          "type": "number"
+        },
+        "baseCurrency": {
+          "type": "string",
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "amountInBase": {
+          "type": "number"
+        },
+        "expenseDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "category",
+        "amount",
+        "currency",
+        "exchangeRateToBase",
+        "baseCurrency",
+        "amountInBase",
+        "expenseDate",
+        "paymentMethod",
+        "description",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EmployeeStatement": {
+      "title": "EmployeeStatement",
+      "description": "Generated monthly statement metadata snapshot for an employee.",
+      "type": "object",
+      "properties": {
+        "employeeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "month": {
+          "type": "integer"
+        },
+        "year": {
+          "type": "integer"
+        },
+        "openingCommissionBalance": {
+          "type": "number"
+        },
+        "commissionEarnedInMonth": {
+          "type": "number"
+        },
+        "commissionPaidInMonth": {
+          "type": "number"
+        },
+        "closingCommissionBalance": {
+          "type": "number"
+        },
+        "totalSalesValueInMonth": {
+          "type": "number"
+        },
+        "totalPaymentsReceivedInMonth": {
+          "type": "number"
+        },
+        "leadsAssignedInMonth": {
+          "type": "integer"
+        },
+        "leadsConvertedInMonth": {
+          "type": "integer"
+        },
+        "baseCurrency": {
+          "type": "string",
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "employeeId",
+        "employeeName",
+        "month",
+        "year",
+        "openingCommissionBalance",
+        "commissionEarnedInMonth",
+        "commissionPaidInMonth",
+        "closingCommissionBalance",
+        "totalSalesValueInMonth",
+        "totalPaymentsReceivedInMonth",
+        "leadsAssignedInMonth",
+        "leadsConvertedInMonth",
+        "baseCurrency",
+        "fileName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Setting": {
+      "title": "Setting",
+      "description": "Company configuration and commission calculation defaults.",
+      "type": "object",
+      "properties": {
+        "companyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "companyLogoUrl": {
+          "type": "string",
+          "maxLength": 100000
+        },
+        "businessEmail": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "defaultCurrency": {
+          "type": "string",
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "timeZone": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "dateFormat": {
+          "type": "string",
+          "enum": ["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY", "DD MMM YYYY"]
+        },
+        "commissionCalculationMethod": {
+          "type": "string",
+          "enum": ["project_value", "payment_received"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "companyName",
+        "companyLogoUrl",
+        "businessEmail",
+        "defaultCurrency",
+        "timeZone",
+        "dateFormat",
+        "commissionCalculationMethod",
+        "updatedAt"
+      ]
+    },
+    "ExchangeRate": {
+      "title": "ExchangeRate",
+      "description": "Currency conversion rate with effective date history.",
+      "type": "object",
+      "properties": {
+        "fromCurrency": {
+          "type": "string",
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "toCurrency": {
+          "type": "string",
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "rate": {
+          "type": "number"
+        },
+        "effectiveDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "fromCurrency",
+        "toCurrency",
+        "rate",
+        "effectiveDate",
+        "note",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Authorized AYN Studios admin accounts."
+    },
+    "/admins/{adminId}/security/{docId}": {
+      "schema": { "$ref": "#/entities/AdminSecurityTotp" },
+      "description": "Owner-isolated 2FA TOTP configuration and SHA-256 recovery code hashes for an admin."
+    },
+    "/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Agency sales and lead generation employees."
+    },
+    "/employees/{employeeId}/commissionHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/EmployeeCommissionHistory" },
+      "description": "Audit log of commission percentage changes for an employee."
+    },
+    "/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/Lead" },
+      "description": "Client leads tracked by AYN Studios."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Sold projects with commission rate and currency snapshots."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Payments and refunds recorded against projects."
+    },
+    "/commissions/{commissionId}": {
+      "schema": { "$ref": "#/entities/Commission" },
+      "description": "Deterministic earned commission records per project or payment."
+    },
+    "/commissionPayouts/{payoutId}": {
+      "schema": { "$ref": "#/entities/CommissionPayout" },
+      "description": "Commission payout records paid to employees."
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Business operating expenses."
+    },
+    "/employeeStatements/{statementId}": {
+      "schema": { "$ref": "#/entities/EmployeeStatement" },
+      "description": "Saved monthly employee statement snapshots."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/Setting" },
+      "description": "Application and company configuration documents."
+    },
+    "/exchangeRates/{rateId}": {
+      "schema": { "$ref": "#/entities/ExchangeRate" },
+      "description": "Historical and current multi-currency exchange rates."
+    }
+  }
+}
