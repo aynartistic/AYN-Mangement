@@ -1,0 +1,6 @@
+{
+  "name": "AYN Studios — Business Management System",
+  "description": "Complete agency operations, lead tracking, sales, multi-currency payments, commission ledger, financial overview, and monthly employee statement generator for AYN Studios.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
